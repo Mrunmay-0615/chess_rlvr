@@ -1,0 +1,67 @@
+# Stage 3c RLVR — Tactical-Curriculum Self-Play PPO + GAE (Stage 2: KL-Free + Top-5 Opponent)
+# Continues weights-only from Stage 1's `ppo_best.pt` (already +68.7 Elo over SFT v4, 68.2% puzzles)
+# while keeping `SFT v4` as the value-head calibration anchor & [EVAL] benchmark anchor.
+#
+# Key Stage-2 upgrades:
+#   - kl_coef: 0.0             (removes KL=0.27 rubber band; PPO clip + entropy + value anchor + league guard stability)
+#   - entropy_coef: 0.01       (slightly stronger entropy floor to preserve MCTS prior diversity without KL)
+#   - opponent_top_k: 5        (opponent samples top-5 legal moves at T=0.85 -> sharper play, no tail blunders)
+#   - total_steps: 300         (true cosine LR decay from 1.5e-5 -> 3e-6 so policy settles cleanly)
+#   - tactical curriculum      (starts directly at <=2000 -> all 2000+ since Stage 1 already solved 89% of <1200)
+
+selfplay:
+  fens_path: "data/rl_start_fens.jsonl"
+  tactical_fens_path: "data/rl_tactical_fens.jsonl"
+  tactical_frac: 0.50             # 50% tactical puzzles, 25% middlegames, 25% Move-1
+  move1_frac: 0.25
+  tactical_curriculum_stages:
+    - [1, 2000]                   # Steps 1-60: sharp <=2000 tactics
+    - [61, 4000]                  # Steps 61-300: full tactical spectrum including 2000+
+
+  total_steps: 300                # True cosine cooldown budget (~5 hours on T4)
+  positions_per_step: 192         # 192 x 2 = 384 full games/step (~12.5k learner moves/step)
+  group_size: 2
+  max_plies: 0                    # Pure FIDE termination
+  learner_temperature: 1.00       # Exact on-policy full-softmax sampling (NO top-k on learner!)
+  opponent_temperature: 0.85
+  opponent_top_k: 5               # Top-5 opponent sampling (eliminates random tail blunders)
+  truncation_material_scale: 0.0
+
+  # Frozen Opponent League (performance-gated promotion instead of fixed 20-step updates)
+  opponent_update_every: 20       # Unused when opponent_promote_score_pct > 0
+  opponent_promote_score_pct: 75.0  # Promote learner into league once 5-step avg score >= 70%
+  opponent_promote_window: 5        # Rolling window of steps for promotion check
+  opponent_promote_min_steps: 10    # Minimum steps between league promotions
+  league_max_snapshots: 5
+  league_latest_prob: 0.50
+  league_older_prob: 0.30
+  league_anchor_prob: 0.20
+
+  # Evaluation vs frozen SFT v4 anchor (256 balanced games + 1,000 held-out puzzles)
+  eval_every: 20
+  eval_positions: 128
+  eval_temperature: 0.20
+  eval_puzzles_path: "data/val_puzzles_1k.jsonl"
+  eval_puzzles_size: 1000
+
+  log_every: 1
+  warmup_steps: 10
+  min_lr_ratio: 0.2
+  seed: 42
+  checkpoint_dir: "checkpoints/rl_ppo_v4_tactical_s2"
+
+ppo:
+  lr: 2e-4                      # Smooth Stage-2 LR with true cosine decay over 300 steps
+  weight_decay: 0.01
+  gamma: 0.99
+  gae_lambda: 0.90
+  clip_eps: 0.20
+  value_coef: 0.50
+  value_anchor_coef: 0.25         # Anchors critic to SFT v4's Stockfish calibration for MCTS
+  entropy_coef: 0.01              # Protects MCTS prior diversity with kl_coef=0.0
+  kl_coef: 0.0                    # KL-free! Breaks the Stage-1 KL=0.27 ceiling
+  ppo_epochs: 2
+  minibatch_size: 512             # Optimal T4 Tensor Core utilization (~8.8 GB VRAM)
+  grad_clip: 1.0
+  use_amp: true
+  amp_dtype: "auto"

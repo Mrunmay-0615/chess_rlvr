@@ -1,0 +1,28 @@
+# Model checkpoints & large data artifacts
+checkpoints/
+data/sft_1m/
+data/sft_v2_*/
+data/sft_v3_*/
+data/sft_v4_*/
+logs/
+portfolio/
+*.pt
+*.pth
+*.npy
+*.npz
+*.pgn
+*.zst
+*.jsonl
+*.log
+*.tar.gz
+
+# Secrets & environment
+.env
+.env.*
+
+# Python & OS
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.DS_Store

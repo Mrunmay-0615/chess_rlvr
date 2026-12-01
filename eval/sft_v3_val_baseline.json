@@ -1,0 +1,41 @@
+{
+  "val_positions": 200000,
+  "seed": 42,
+  "models": {
+    "SFT v1": {
+      "val_policy_loss": 2.7444,
+      "val_top1_pct": 23.14,
+      "val_top5_pct": 56.35,
+      "val_entropy": 2.279,
+      "eval_sec": 73.6
+    },
+    "GRPO v1": {
+      "val_policy_loss": 3.5304,
+      "val_top1_pct": 18.57,
+      "val_top5_pct": 51.22,
+      "val_entropy": 1.656,
+      "eval_sec": 71.9
+    },
+    "DAPO v1": {
+      "val_policy_loss": 9.513,
+      "val_top1_pct": 14.0,
+      "val_top5_pct": 41.45,
+      "val_entropy": 0.506,
+      "eval_sec": 72.1
+    },
+    "SFT v2 (step 12000)": {
+      "val_policy_loss": 2.1355,
+      "val_top1_pct": 36.79,
+      "val_top5_pct": 77.2,
+      "val_entropy": 1.551,
+      "eval_sec": 168.9
+    },
+    "GRPO v2 (kl=0.05, step 760)": {
+      "val_policy_loss": 2.5082,
+      "val_top1_pct": 36.28,
+      "val_top5_pct": 76.67,
+      "val_entropy": 1.14,
+      "eval_sec": 164.8
+    }
+  }
+}

@@ -1,0 +1,33 @@
+# Iterative DPO (Mixed Stockfish Real-Game + Tactical Blunder Pairs) — from SFT v4 (38.4M)
+# Mixes ~75% Stockfish depth>=18 real-game blunder pairs + ~25% leak-free tactical puzzle pairs
+# with explicit full-distribution KL anchor (kl_coef=0.05) + SFT value-head anchor (0.50).
+# Prevents puzzle-only distribution shift while keeping the huge tactical jump!
+
+iterative_dpo:
+  puzzles_path: "data/puzzles_100k.jsonl"
+  eval_db_dir: "/content/data/sft_v3_eval_250k"
+  fens_path: "data/rl_start_fens.jsonl"
+  val_puzzles_size: 1000
+  total_rounds: 20
+  puzzles_per_round: 12000        # ~26k tactical moves -> ~4-6k tactical blunder pairs/round
+  sf_samples_per_round: 40000     # 40k SF depth>=18 game positions -> ~18-20k real-game pairs/round
+  eval_every: 1                   # Full 256g H2H + 1k puzzles every single round
+  eval_positions: 128
+  eval_temperature: 0.20
+  warmup_rounds: 2
+  min_lr_ratio: 0.15
+  seed: 42
+  checkpoint_dir: "checkpoints/rl_dpo_v4_mixed"
+
+dpo:
+  lr: 1.5e-5
+  weight_decay: 0.01
+  beta: 0.15                      # DPO inverse temperature
+  nll_coef: 0.05                  # RPO stability term on chosen move
+  kl_coef: 0.05                   # Explicit full-distribution KL anchor (keeps H ~1.3-1.5)
+  value_anchor_coef: 0.50         # Keeps MCTS value head calibrated to SFT v4
+  dpo_epochs: 1
+  batch_size: 512
+  grad_clip: 1.0
+  use_amp: true
+  amp_dtype: "auto"

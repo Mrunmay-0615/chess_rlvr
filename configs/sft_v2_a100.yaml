@@ -1,0 +1,35 @@
+# SFT v2 A100 — High-utilization Spatial From-To ChessTransformer (~26M params)
+# Saturates Colab Pro A100 (bf16 + TF32 + batch_size=2048 + 8 DataLoader workers)
+# Mixes 4.0M high-ELO (>=2000) Lichess game positions + 1.0M tactical puzzle moves = 5.0M total
+model:
+  d_model: 512
+  n_heads: 8
+  n_layers: 8
+  d_ff: 2048
+  dropout: 0.1
+  use_value_head: true
+  policy_head_type: "spatial"
+  spatial_head_dim: 128
+
+data:
+  source: "https://database.lichess.org/standard/lichess_db_standard_rated_2023-01.pgn.zst"
+  puzzle_source: "https://database.lichess.org/lichess_db_puzzle.csv.zst"
+  data_dir: "/content/data/sft_v2_5m"
+  max_positions: 4000000
+  max_puzzle_positions: 1000000
+  min_elo: 2000
+  min_base_time: 180
+  min_plies: 20
+  sample_prob: 0.5
+  winner_only: false
+  puzzle_min_rating: 800
+  puzzle_max_rating: 2400
+
+sft:
+  batch_size: 2048
+  lr: 8.0e-4
+  weight_decay: 0.01
+  epochs: 15
+  warmup_steps: 500
+  grad_clip: 1.0
+  checkpoint_dir: "/content/drive/MyDrive/chess_rlvr/checkpoints/sft_v2_a100"

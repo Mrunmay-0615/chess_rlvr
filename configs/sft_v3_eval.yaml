@@ -1,0 +1,22 @@
+# Stage 1 (v3) — Stockfish Policy + Value Distillation (14.5M Spatial Transformer)
+# Warm-starts from SFT v2 weights, adds Value Head, trains on Lichess depth 18-40+ Stockfish evals.
+
+model:
+  d_model: 384
+  n_heads: 8
+  n_layers: 8
+  d_ff: 1536
+  dropout: 0.1
+  policy_head_type: "spatial"
+  spatial_head_dim: 128
+  use_value_head: true
+
+sft:
+  batch_size: 1024
+  lr: 3.0e-4
+  weight_decay: 0.01
+  epochs: 3
+  warmup_steps: 400
+  grad_clip: 1.0
+  value_loss_coef: 1.5
+  checkpoint_dir: "checkpoints/sft_v3"

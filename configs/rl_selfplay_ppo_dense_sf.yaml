@@ -1,0 +1,71 @@
+# Pathway 2 RLVR — Stockfish-Critic Dense Per-Move Advantage PPO + GAE
+# Initializes weights from Stage-1 `rl_ppo_v4_tactical/ppo_best.pt` while keeping
+# `SFT v4` as the value-head anchor, KL anchor, and [EVAL] benchmark anchor.
+#
+# Every learner move gets exact Stockfish depth-6 dense win-probability delta:
+#   sf_delta = (-V_SF(s'_t)) - V_SF(s_t)
+#   -> Best moves ~0.0 (positive after standardization)
+#   -> Missed tactics / hanging pieces = -0.5 to -1.0 (crushed immediately at exact ply!)
+# Value head trains on 50% Stockfish V_SF(s_t) + 50% FIDE outcome GAE (keeps MCTS sharp!).
+
+selfplay:
+  fens_path: "data/rl_start_fens.jsonl"
+  tactical_fens_path: "data/rl_tactical_fens.jsonl"
+  tactical_frac: 0.50             # 50% tactical puzzles, 25% middlegames, 25% Move-1
+  move1_frac: 0.25
+  tactical_curriculum_stages:
+    - [1, 2000]                   # Steps 1-60: sharp <=2000 tactics
+    - [61, 4000]                  # Steps 61-300: full tactical spectrum including 2000+
+
+  # Parallel Stockfish Critic (auto-installed via apt-get on Colab)
+  stockfish_path: "auto"
+  sf_depth: 6                     # ~2600-Elo tactical vision, ~0.8-1.5ms/FEN/core
+  sf_nodes: 0                     # 0 = use sf_depth
+  sf_workers: 0                   # 0 = auto (up to 4 persistent UCI workers)
+
+  total_steps: 300                # ~25s/step -> ~2 hours for full 300-step cosine run
+  positions_per_step: 48          # 48 x 2 = 96 full games/step (~3,000 learner moves/step)
+  group_size: 2
+  max_plies: 0                    # Exact FIDE termination
+  learner_temperature: 1.00       # Exact on-policy full-softmax sampling
+  opponent_temperature: 0.85
+  opponent_top_k: 5               # Top-5 opponent sampling (clean, sharp play)
+  truncation_material_scale: 0.0
+
+  # Frozen Opponent League (seeded on Step 1 with Stage-1 ppo_best.pt + SFT v4 anchor)
+  opponent_update_every: 25
+  league_max_snapshots: 5
+  league_latest_prob: 0.50
+  league_older_prob: 0.30
+  league_anchor_prob: 0.20
+
+  # Evaluation vs frozen SFT v4 anchor (256 balanced games + 1,000 held-out puzzles)
+  eval_every: 20
+  eval_positions: 128
+  eval_temperature: 0.20
+  eval_puzzles_path: "data/val_puzzles_1k.jsonl"
+  eval_puzzles_size: 1000
+
+  log_every: 1
+  warmup_steps: 10
+  min_lr_ratio: 0.2
+  seed: 42
+  checkpoint_dir: "checkpoints/rl_ppo_v4_dense_sf"
+
+ppo:
+  lr: 1.0e-4
+  weight_decay: 0.01
+  gamma: 0.99
+  gae_lambda: 0.90
+  clip_eps: 0.20
+  value_coef: 0.50
+  value_anchor_coef: 0.25         # Preserves SFT v4 MCTS value calibration
+  sf_adv_weight: 0.70             # 70% Stockfish per-move ΔV_SF + 30% full-game FIDE GAE
+  sf_val_weight: 0.50             # 50% Stockfish V_SF(s_t) + 50% FIDE GAE value target
+  entropy_coef: 0.01              # Protects MCTS prior diversity (keeps H ~0.85-0.95)
+  kl_coef: 0.02                   # Moderate KL guardrail (prevents H collapse & drift)
+  ppo_epochs: 2
+  minibatch_size: 512
+  grad_clip: 1.0
+  use_amp: true
+  amp_dtype: "auto"

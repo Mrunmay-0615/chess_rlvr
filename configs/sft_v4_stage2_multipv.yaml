@@ -1,0 +1,24 @@
+# Stage-2 Soft-Target MultiPV Stockfish Distillation (38.4M SFT v4 -> Soft MultiPV SFT)
+# Trains on 1.5M high-depth (depth >= 24, MultiPV >= 2) Stockfish probability distributions:
+#   p_SF(a_i | s) = softmax(win_prob_i / 0.05)
+#   - Equal good moves share probability smoothly (no bogus 1-hot penalty)
+#   - Sharp tactical only-moves get ~99.8% probability mass
+#   - Jointly sharpens Value Head V(s) to depth >= 24 Stockfish
+
+sft:
+  batch_size: 512
+  grad_accum_steps: 2             # Effective batch = 1024 (~1,416 opt steps/epoch on 1.45M train)
+  lr: 1.0e-4                      # Gentle Stage-2 fine-tune LR from SFT v4
+  weight_decay: 0.01
+  epochs: 4                       # ~16 min/epoch -> ~1 hour total on Colab T4
+  warmup_steps: 200
+  min_lr_ratio: 0.10
+  grad_clip: 1.0
+  value_loss_coef: 1.5
+  val_size: 50000
+  eval_every: 500
+  eval_puzzles_path: "data/val_puzzles_1k.jsonl"
+  eval_fens_path: "data/rl_start_fens.jsonl"
+  eval_h2h_positions: 64          # 64 balanced FENs x 2 colors = 128 H2H games vs Stage-1 SFT v4
+  seed: 42
+  checkpoint_dir: "checkpoints/sft_v4_stage2_multipv"

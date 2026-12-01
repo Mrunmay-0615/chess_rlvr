@@ -1,0 +1,54 @@
+# Off-Policy Pretrained Dueling Double-DQN (Negamax TD + Replay Buffer) from SFT v4 (38.4M)
+# Zero-cold-start Dueling Q(s,a) = tanh(atanh(V(s)) + 0.25 * (A(s,a) - max A(s,.)))
+# - 1-step Negamax Double-DQN catches 1-2 ply blunders in a single backup (no 40-ply wait)
+# - Stores BOTH White & Black transitions into a 150k bit-packed replay buffer (~108 MB RAM)
+# - Runs 32 fast GPU off-policy updates/step (~18-22s/step total on T4 -> ~1.5 hrs for 300 steps)
+
+selfplay:
+  fens_path: "data/rl_start_fens.jsonl"
+  tactical_fens_path: "data/rl_tactical_fens.jsonl"
+  tactical_frac: 0.50             # 50% tactical puzzles, 25% middlegames, 25% Move-1
+  move1_frac: 0.25
+  tactical_curriculum_stages:
+    - [1, 1600]                   # Steps 1-50: crisp <=1600 tactics
+    - [51, 2000]                  # Steps 51-120: sharp <=2000 tactics
+    - [121, 4000]                 # Steps 121-300: full spectrum including 2000+
+
+  total_steps: 300
+  games_per_step: 64              # 64 full games/step -> ~4,000 White+Black transitions/step
+  buffer_capacity: 150000         # ~108 MB RAM (bit-packed legal masks)
+  min_buffer_size: 8192           # Warm-fill ~2 rollouts before first TD update
+  max_plies: 0                    # Exact FIDE termination
+  explore_temperature: 0.75       # Clean self-play exploration
+  epsilon_start: 0.15             # 15% -> 5% top-8 exploration so Q-net sees blunders vs best moves
+  epsilon_end: 0.05
+  explore_top_k: 8
+
+  # Evaluation vs frozen SFT v4 anchor (256 balanced games + 1,000 held-out puzzles)
+  eval_every: 20
+  eval_positions: 128
+  eval_temperature: 0.20
+  eval_puzzles_path: "data/val_puzzles_1k.jsonl"
+  eval_puzzles_size: 1000
+
+  log_every: 1
+  warmup_steps: 10
+  min_lr_ratio: 0.2
+  seed: 42
+  checkpoint_dir: "checkpoints/rl_dqn_v4"
+
+dqn:
+  lr: 2.0e-5
+  weight_decay: 0.01
+  gamma: 0.99
+  adv_scale: 0.25                 # Maps SFT logit gaps into atanh win-prob space
+  mc_weight: 0.25                 # 75% 1-step Negamax Double-DQN + 25% FIDE outcome grounding
+  value_coef: 0.50
+  value_anchor_coef: 0.25         # Preserves Stockfish MCTS value calibration
+  kl_coef: 0.01                   # Exact full-distribution KL anchor (zero spikes, preserves H)
+  target_tau: 0.005               # Polyak EMA target network update rate
+  batch_size: 512                 # Fast T4 Tensor Core batching (~9-10 GB VRAM)
+  updates_per_step: 32            # 32 off-policy gradient updates per rollout batch
+  grad_clip: 1.0
+  use_amp: true
+  amp_dtype: "auto"

@@ -1,0 +1,30 @@
+# Stage 2 RLVR — PPO (Actor-Critic + GAE + Symmetric Clip + KL Penalty)
+# Controlled budget: 256 rollouts/step (128 puzzles x 2 rollouts), 20k steps (~3.5-4h on T4)
+puzzles:
+  source: "https://database.lichess.org/lichess_db_puzzle.csv.zst"
+  max_puzzles: 250000
+
+rl:
+  total_steps: 20000
+  puzzles_per_step: 128
+  group_size: 2
+  temperature: 1.0
+  partial_credit: 0.0
+  eval_every: 250
+  log_every: 50
+  val_size: 500
+  min_lr_ratio: 0.1
+  checkpoint_dir: "/kaggle/working/checkpoints/rl_ppo"
+
+ppo:
+  lr: 5.0e-5
+  weight_decay: 0.01
+  gamma: 0.99
+  gae_lambda: 0.95
+  clip_eps: 0.20
+  value_coef: 0.5
+  entropy_coef: 0.01
+  kl_coef: 0.02
+  ppo_epochs: 4
+  minibatch_size: 256
+  grad_clip: 1.0

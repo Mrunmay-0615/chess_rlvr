@@ -1,0 +1,38 @@
+# Stage 3 RL — AlphaZero-Style Batched MCTS Self-Play RL (from SFT v3 Policy + Value)
+# MCTS (48 sims) acts as a policy-improvement operator (+120+ Elo stronger than raw),
+# generating dense per-move policy targets (pi_MCTS) + exact FIDE game outcomes (z).
+
+alphazero:
+  fens_path: "data/rl_start_fens.jsonl"
+  total_iters: 1000               # 1000 iters x 32 MCTS games = 32,000 MCTS self-play games
+  games_per_iter: 32              # 32 games rolled out in parallel lockstep on GPU (fast iter cadence)
+  move1_frac: 0.30                # 30% from move 1, 70% balanced Lichess middlegame FENs
+  num_sims: 32                    # 32 new sims/move + subtree reuse (~45-55 effective sims!)
+  c_puct: 1.5
+  dirichlet_alpha: 0.30           # Standard chess root Dirichlet exploration noise
+  dirichlet_eps: 0.25
+  temp_opening_plies: 12          # Stochastic opening exploration (T=1.0), then sharp play (T=0.25)
+  temp_opening: 1.0
+  temp_play: 0.25
+  max_plies: 0                    # 0 = pure FIDE termination (checkmate, stalemate, 3-fold, 50-move, insuff mat)
+  buffer_capacity: 100000         # Rolling replay buffer (~376 MB CPU RAM)
+
+  # Evaluation vs frozen SFT v3 anchor (raw 1-ply, 128 batched games ~5s on T4)
+  eval_every: 10
+  eval_positions: 64              # 64 FENs x 2 colors = 128 games
+  eval_temperature: 0.20
+  warmup_iters: 10
+  min_lr_ratio: 0.2
+  seed: 42
+  checkpoint_dir: "checkpoints/rl_alphazero_v3"
+
+trainer:
+  lr: 5.0e-5                      # Conservative fine-tuning LR from SFT v3
+  weight_decay: 0.01
+  value_loss_coef: 1.0
+  kl_coef: 0.02                   # Gentle KL anchor to frozen SFT v3 (prevents forgetting)
+  minibatch_size: 1024            # ~9 GB VRAM on T4, 2x faster updates
+  updates_per_iter: 20            # 20 gradient steps x 1024 = 20,480 replay samples per iter
+  grad_clip: 1.0
+  use_amp: true
+  amp_dtype: "auto"               # FP16 + GradScaler on T4, BF16 on Ampere+; FP32 master weights & AdamW

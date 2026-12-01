@@ -1,0 +1,43 @@
+# Stage 2 RLVR — Full-Game Self-Play GRPO (post-training SFT v2)
+# Optimizes end-of-game win/draw/loss (+1 / 0 / -1) against a frozen opponent league.
+
+selfplay:
+  fens_path: "data/rl_start_fens.jsonl"
+  total_steps: 5000               # Long budget (near-constant LR over 6h; stop anytime, saves every 20 steps)
+  positions_per_step: 48          # 48 starting positions per RL step
+  group_size: 8                   # 8 rollouts per position -> 384 games/step
+  max_plies: 0                    # 0 = no artificial cap; play to natural FIDE termination
+                                  # (checkmate, stalemate, insufficient material, 3-fold rep, 50-move rule)
+  move1_frac: 0.30                # 30% from move 1, 70% balanced Lichess FENs
+  learner_temperature: 1.00       # Exact on-policy sampling (SFT v2 H~1.4 is already sharp)
+  opponent_temperature: 0.50      # Sharper opponent so learner faces strong play
+  truncation_material_scale: 0.0  # 0.0 = pure outcome (truncated games = draw 0.0)
+
+  # Frozen Opponent League (prevents cyclic forgetting)
+  opponent_update_every: 20       # Add learner snapshot to league every 20 steps
+  league_max_snapshots: 5
+  league_latest_prob: 0.50
+  league_older_prob: 0.30
+  league_anchor_prob: 0.20
+
+  # Evaluation vs frozen SFT v2 anchor
+  eval_every: 20
+  eval_positions: 128             # 128 FENs x 2 colors = 256 batched head-to-head games (1σ ~±3.1%)
+  eval_temperature: 0.20
+  log_every: 1
+  warmup_steps: 20
+  min_lr_ratio: 0.2
+  seed: 42
+  checkpoint_dir: "checkpoints/rl_grpo_v3"
+
+grpo:
+  lr: 2.0e-5                      # Conservative RL LR (vs 3e-4 SFT v3) to preserve policy quality
+  weight_decay: 0.01
+  clip_eps: 0.20
+  kl_coef: 0.03                   # Schulman k3 KL penalty to frozen SFT v3 anchor
+  entropy_coef: 0.005             # Gentle entropy floor safeguard
+  grpo_epochs: 2
+  minibatch_size: 1024            # Matches SFT v2 T4 sweet spot (~8-9 GB VRAM, high tensor-core util)
+  grad_clip: 1.0
+  use_amp: true
+  amp_dtype: "auto"               # fp16+GradScaler on T4, bf16 on A100/L4; FP32 master weights & AdamW

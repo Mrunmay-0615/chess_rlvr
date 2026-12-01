@@ -1,0 +1,25 @@
+# Stage 1 (v4) — Scaled Stockfish Policy + Value Distillation (~38M Spatial Transformer)
+# Option A: d_model=512, 12 layers, 8 heads, d_ff=2048 (~38M params)
+# Fits comfortably on Colab T4 (15.4 GB VRAM, ~11-12 GB used at bs=512 x grad_accum=2 = 1024 effective).
+# Trains for 10 full epochs on 10M Stockfish depth >= 18 evals with FastInRAMBatchLoader + Drive --resume.
+
+model:
+  d_model: 512
+  n_heads: 8
+  n_layers: 12
+  d_ff: 2048
+  dropout: 0.1
+  policy_head_type: "spatial"
+  spatial_head_dim: 128
+  use_value_head: true
+
+sft:
+  batch_size: 512
+  grad_accum_steps: 2
+  lr: 3.0e-4
+  weight_decay: 0.01
+  epochs: 10
+  warmup_steps: 1000
+  grad_clip: 1.0
+  value_loss_coef: 1.5
+  checkpoint_dir: "checkpoints/sft_v4_38m"

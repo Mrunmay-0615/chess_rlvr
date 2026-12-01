@@ -1,0 +1,27 @@
+# Kaggle GPU config (T4 / P100, fits easily within 12-hour background "Save & Run All")
+model:
+  d_model: 256
+  n_heads: 8
+  n_layers: 6
+  d_ff: 1024
+  dropout: 0.1
+  use_value_head: true
+
+data:
+  source: "https://database.lichess.org/standard/lichess_db_standard_rated_2023-01.pgn.zst"
+  data_dir: "/kaggle/working/data/sft_1m"
+  max_positions: 1000000
+  min_elo: 1800
+  min_base_time: 180
+  min_plies: 20
+  sample_prob: 0.5
+  winner_only: false
+
+sft:
+  batch_size: 512
+  lr: 6.0e-4
+  weight_decay: 0.01
+  epochs: 12
+  warmup_steps: 500
+  grad_clip: 1.0
+  checkpoint_dir: "/kaggle/working/checkpoints/sft_base"

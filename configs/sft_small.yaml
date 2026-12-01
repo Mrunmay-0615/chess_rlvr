@@ -1,0 +1,17 @@
+# Default compact Chess Transformer (~5.5M params) for SFT & RLVR
+model:
+  d_model: 256
+  n_heads: 8
+  n_layers: 6
+  d_ff: 1024
+  dropout: 0.1
+  use_value_head: true
+
+sft:
+  batch_size: 256
+  lr: 3.0e-4
+  weight_decay: 0.01
+  epochs: 10
+  warmup_steps: 500
+  grad_clip: 1.0
+  checkpoint_dir: checkpoints/sft_small
